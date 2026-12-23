@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Spülmaschinen-Zähler</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd23f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--sun:light-dark(#ffd23f,#3a2f08);--ink:light-dark(#1b1a17,#fff4d1);--bg:light-dark(#fff,#16140f);--line:light-dark(#d9d5ca,#3d392e);--a:light-dark(#cf3420,#a32a1a);--b:light-dark(#1f49c9,#1b3a99);--btn:light-dark(#1b1a17,#ffd23f);--btnink:light-dark(#fff,#1b1a17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0;overflow-wrap:anywhere}
+button,input,select{font:inherit;min-height:46px;border-radius:10px}
+button{cursor:pointer;border:0;padding:10px 18px;font-weight:700;background:var(--btn);color:var(--btnink)}
+button:disabled{opacity:.5;cursor:default}
+button.plain{background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:500;padding-inline:8px}
+input,select{width:100%;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+label{display:grid;gap:4px;font-weight:500}
+.in{max-width:1000px;margin-inline:auto;padding:24px max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sun)}
+.top .in{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between}
+.top div div{flex:1 1 300px}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800;margin-block:2px 6px}
+</style>
+<header class="top"><div class="in">
+  <div aria-live="polite"><p id="lead">Spülmaschine ausräumen</p><h1 id="next">Einen Moment …</h1><p id="why">Der Stand wird geladen.</p></div>
+  <button id="ready" disabled>Spülmaschine ist fertig</button>
+</div></header>
+
+<style>
+#setup{border-bottom:2px solid var(--line)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;align-items:end}
+form h2{grid-column:1/-1}
+h2{font-size:22px;line-height:1.2}
+</style>
+<section id="setup" hidden><form class="in" id="nameform">
+  <h2>Wie heißen eure zwei?</h2>
+  <label>Rotes Feld<input id="name-a" maxlength="20" required autocomplete="off"></label>
+  <label>Blaues Feld<input id="name-b" maxlength="20" required autocomplete="off"></label>
+  <button id="save-names">Namen speichern</button>
+</form></section>
+
+<section id="login" hidden><form class="in" id="codeform">
+  <h2>Euer Familien-Code</h2>
+  <label>Einmal pro Handy eingeben<input id="code" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <button>Verbinden</button>
+</form></section>
+
+<style>
+/* Die zwei Farbfelder mit den Tellerstapeln */
+.duo{display:grid;grid-template-columns:1fr 1fr;color:#fff}
+.kid{padding:22px max(14px,3vw) 26px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.kid.a{background:var(--a)}.kid.b{background:var(--b)}
+.kid h2{font-size:clamp(20px,4vw,30px)}
+.num{font-size:clamp(60px,14vw,104px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.stack{height:236px;width:min(210px,92%);display:flex;flex-direction:column-reverse;align-items:center;margin-block:10px 0}
+.plate{flex:none;width:86%;height:22px;margin-top:-8px;border-radius:12px 12px 50% 50%/9px 9px 100% 100%;background:linear-gradient(#fff 0 6px,#e4e7ec 6px 13px,#bcc3cf);box-shadow:0 1px 0 #0003}
+.plate.new{animation:drop .45s cubic-bezier(.3,1.4,.6,1)}
+@keyframes drop{from{transform:translateY(-90px);opacity:0}}
+.shelf{width:min(230px,100%);height:9px;border-radius:5px;background:#0000004d}
+.kid p{font-size:15px;margin:10px 0 16px}
+.kid button{background:#fff;color:#1b1a17;width:100%;max-width:300px;min-height:68px;margin-top:auto;font-size:clamp(16px,3vw,20px);line-height:1.2;overflow-wrap:anywhere}
+</style>
+<main>
+<section class="duo" id="duo"></section>
+
+<style>
+.low{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{display:grid;grid-template-columns:14px 1fr auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);min-height:52px}
+li i{width:14px;height:14px;border-radius:50%}
+li span{overflow-wrap:anywhere}
+.low form{margin-top:14px;grid-template-columns:1fr 1fr}.low form>:first-child,.low form button{grid-column:1/-1}
+#toast{position:fixed;inset:auto 12px 14px;margin-inline:auto;max-width:520px;background:#1b1a17;color:#fff;border:2px solid #ffd23f;border-radius:14px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:5}
+#toast button{background:#ffd23f;color:#1b1a17;flex:none}
+</style>
+<div class="in low">
+  <section><h2>Zuletzt ausgeräumt</h2><ul id="log"></ul><p id="empty" style="margin-top:12px">Noch nichts eingetragen. Der erste Teller wartet.</p><button class="plain" id="more" hidden>Alle anzeigen</button></section>
+  <section><h2>Vergessen? Hier nachtragen</h2>
+    <form id="late">
+      <label>Wer war es?<select id="late-who"><option value="a"></option><option value="b"></option></select></label>
+      <label>Tag<input id="late-date" type="date" required></label>
+      <label>Uhrzeit<input id="late-time" type="time" required></label>
+      <button id="late-save" disabled>Nachtragen</button>
+    </form>
+    <button class="plain" id="rename" style="margin-top:12px">Namen ändern</button>
+  </section>
+</div>
+</main>
+<div class="in" style="padding-top:0"><h2>Erinnerung aufs Handy</h2>
+  <p style="margin-top:8px;max-width:62ch">Wer eine Nachricht möchte, installiert die App „ntfy“ und abonniert dort dieses Thema. Es ist euer Geheimnis, bitte nicht weitergeben.</p>
+  <p style="margin-top:8px"><strong id="topic">Erscheint nach dem Verbinden</strong></p>
+  <button id="push" style="margin-top:12px" disabled>Nachrichten einschalten</button>
+  <button class="plain" id="leave" hidden>Dieses Handy abmelden</button></div>
+<div id="toast" role="status" hidden><span id="msg"></span><button id="act"></button></div>
+
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), K=['a','b'], DAY=864e5;
+let db,topic='',pushOn=false,log=null,names={},readyAt=0,all=false,editing=false,known=new Set,first=true,busy=false,tt;
+const nm=k=>names[k]||(k==='a'?'Kind 1':'Kind 2'), other=k=>k==='a'?'b':'a';
+const hm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const mid=t=>new Date(t).setHours(0,0,0,0);
+const day=t=>{const d=Math.round((mid(Date.now())-mid(t))/DAY);return d===0?'heute':d===1?'gestern':new Date(t).toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'})};
+const when=t=>day(t)+', '+hm(t)+' Uhr';
+const week=()=>{const d=new Date;d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return +d};
+
+$('duo').innerHTML=K.map(k=>`<article class="kid ${k}"><h2 id="n-${k}"></h2><div class="num" id="c-${k}">0</div><div class="stack" id="s-${k}" aria-hidden="true"></div><div class="shelf"></div><p id="i-${k}"></p><button id="did-${k}" disabled>Ich habe ausgeräumt</button></article>`).join('');
+
+function toast(text,label,fn){
+  clearTimeout(tt);$('msg').textContent=text;$('act').textContent=label||'OK';
+  $('act').onclick=()=>{$('toast').hidden=true;fn&&fn()};
+  $('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,9000);
+}
+const fail=()=>toast('Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.');
+async function run(f){if(busy)return false;busy=true;try{await Promise.race([f(),new Promise(ok=>setTimeout(ok,4000))]);return true}catch(e){fail();return false}finally{busy=false}}
+
+async function add(who,at){
+  const ref=db.collection('log').doc();
+  if(await run(()=>ref.set({who,at})))toast('Eingetragen: '+nm(who)+', '+when(at)+'.','Rückgängig',()=>run(()=>ref.delete()));
+}
+function tap(who){
+  const l=log[0];
+  if(l&&Date.now()-l.at<36e5)toast(nm(l.who)+' ist schon um '+hm(l.at)+' Uhr eingetragen. Trotzdem zählen?','Ja, zählen',()=>add(who,Date.now()));
+  else add(who,Date.now());
+}
+
+function draw(){
+  $('setup').hidden=!(editing||(log&&!(names.a&&names.b)));
+  K.forEach((k,i)=>{$('n-'+k).textContent=nm(k);$('late-who').options[i].textContent=nm(k)});
+  if(!log)return;
+  const n={a:0,b:0},w={a:0,b:0},last={},ws=week();
+  for(const e of log){n[e.who]++;if(e.at>=ws)w[e.who]++;last[e.who]??=e.at}
+  const base=Math.min(n.a,n.b,Math.max(0,Math.max(n.a,n.b)-14));
+  for(const k of K){
+    $('c-'+k).textContent=n[k];
+    const s=$('s-'+k),want=Math.min(15,n[k]-base);
+    while(s.children.length>want)s.lastChild.remove();
+    while(s.children.length<want){const p=document.createElement('div');p.className='plate'+(first?'':' new');s.append(p)}
+    $('i-'+k).textContent=(last[k]?'Zuletzt '+when(last[k]):'Noch nie eingetragen')+' · diese Woche '+w[k]+'-mal';
+  }
+  first=false;
+  const l=log[0], next=!l?null:n.a!==n.b?(n.a<n.b?'a':'b'):other(l.who);
+  const isReady=readyAt>(l?l.at:0);
+  $('lead').textContent=isReady?'Spülmaschine fertig seit '+when(readyAt):'Als Nächstes dran';
+  $('next').textContent=!next?'Wer fängt an?':isReady?nm(next)+', bitte ausräumen!':nm(next);
+  $('why').textContent=!next?'Wer ausgeräumt hat, tippt unten auf den eigenen Knopf.':n.a!==n.b?nm(next)+' hat bisher seltener ausgeräumt.':'Beide haben gleich oft ausgeräumt, '+nm(l.who)+' war zuletzt dran.';
+  $('ready').textContent=isReady?'Doch noch nicht fertig':'Spülmaschine ist fertig';
+  $('ready').dataset.on=isReady?1:'';
+  const show=all?log:log.slice(0,8);
+  $('log').replaceChildren(...show.map(e=>{
+    const li=document.createElement('li'),i=document.createElement('i'),s=document.createElement('span'),b=document.createElement('button');
+    i.style.background='var(--'+e.who+')';s.textContent=nm(e.who)+', '+when(e.at);
+    b.className='plain';b.textContent='Löschen';b.setAttribute('aria-label','Eintrag löschen: '+s.textContent);
+    b.onclick=async()=>{if(await run(()=>db.doc('log/'+e.id).delete()))toast('Eintrag gelöscht.','Rückgängig',()=>run(()=>db.doc('log/'+e.id).set({who:e.who,at:e.at})))};
+    li.append(i,s,b);return li}));
+  $('empty').hidden=!!log.length;
+  $('more').hidden=log.length<=8;$('more').textContent=all?'Weniger anzeigen':'Alle '+log.length+' anzeigen';
+}
+function lateNow(){const d=new Date,p=x=>String(x).padStart(2,'0');$('late-date').value=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());$('late-time').value=p(d.getHours())+':'+p(d.getMinutes())}
+
+K.forEach(k=>$('did-'+k).onclick=()=>tap(k));
+$('ready').onclick=async()=>{
+  const on=!$('ready').dataset.on;
+  if(await run(()=>db.doc('status/machine').set({readyAt:on?Date.now():0}))&&on&&pushOn)send();
+};
+// Schickt eine Nachricht an alle Handys, die das Thema in ntfy abonniert haben (ohne Namen).
+async function send(){try{const a=await fetch('https://ntfy.sh/'+topic,{method:'POST',body:'Die Spülmaschine ist fertig. Schaut in der App, wer dran ist.'});if(!a.ok)throw 0;toast('Alle wurden benachrichtigt.')}catch{toast('Die Nachricht konnte nicht verschickt werden.')}}
+$('push').onclick=()=>run(()=>db.doc('status/push').set({on:!pushOn}));
+$('leave').onclick=()=>toast('Dieses Handy wirklich abmelden?','Abmelden',()=>{localStorage.removeItem('familie');location.reload()});
+$('codeform').onsubmit=e=>{e.preventDefault();localStorage.setItem('familie',$('code').value.trim().toLowerCase());location.reload()};
+$('more').onclick=()=>{all=!all;draw()};
+$('rename').onclick=()=>{editing=!editing;K.forEach(k=>$('name-'+k).value=names[k]||'');draw();if(editing){$('setup').scrollIntoView({block:'center'});$('name-a').focus({preventScroll:true})}};
+$('nameform').onsubmit=async e=>{e.preventDefault();if(!db)return;const v={a:$('name-a').value.trim(),b:$('name-b').value.trim()};if(!v.a||!v.b)return;if(await run(()=>db.doc('status/names').set(v))){names=v;editing=false;draw()}};
+$('late').onsubmit=async e=>{e.preventDefault();if(!db||!log)return;const at=+new Date($('late-date').value+'T'+$('late-time').value);
+  if(!at)return;if(at>Date.now()+6e4)return toast('Dieser Zeitpunkt liegt in der Zukunft.');
+  await add($('late-who').value,at);$('late-date').value=$('late-time').value=''};
+$('late').addEventListener('focusin',()=>{if(!$('late-date').value&&!$('late-time').value)lateNow()});
+
+const off=t=>{$('next').textContent='Keine Verbindung';$('why').textContent=t};
+const dead=e=>{clearTimeout(slow);const no=e?.code==='permission-denied';off(no?'Der Familien-Code stimmt nicht. Bitte noch einmal eingeben.':'Bitte die App neu öffnen.');if(no){$('login').hidden=false;$('leave').hidden=true}document.querySelectorAll('.kid button,#ready,#late-save,#push').forEach(b=>b.disabled=true)};
+const slow=setTimeout(()=>{if(!log)off('Der Stand ist gerade nicht erreichbar. Wir versuchen es weiter.')},10000);
+draw();
+(async()=>{
+  // Schritt 1: Ist die Datenbank in config.js eingetragen?
+  if(!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith('HIER')){clearTimeout(slow);off('Bitte zuerst die Firebase-Daten in config.js eintragen.');return}
+  // Schritt 2: Kennt dieses Handy den Familien-Code?
+  const code=localStorage.getItem('familie');
+  if(!code||!/^[a-z0-9-]+$/.test(code)){clearTimeout(slow);$('login').hidden=false;$('next').textContent='Willkommen!';$('why').textContent='Gebt euren Familien-Code ein, dann geht es los.';return}
+  $('leave').hidden=false;
+  // Schritt 3: Verbinden. Alles liegt in der Datenbank unter familien/<code>/...
+  const fs=firebase.initializeApp(firebaseConfig)&&firebase.firestore(), root='familien/'+code+'/', M={includeMetadataChanges:true};
+  const live=x=>({set:v=>x.set(v),delete:()=>x.delete(),onSnapshot:(f,e)=>x.onSnapshot(M,f,e)});
+  db={doc:p=>live(fs.doc(root+p)),collection:p=>({doc:()=>live(fs.collection(root+p).doc()),onSnapshot:(f,e)=>fs.collection(root+p).onSnapshot(M,f,e)})};
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ntfy:'+code));
+  topic='teller-'+[...new Uint8Array(h)].slice(0,10).map(x=>x.toString(16).padStart(2,'0')).join('');
+  $('topic').textContent=topic;
+  db.doc('status/push').onSnapshot(s=>{pushOn=!!s.data()?.on;$('push').textContent=pushOn?'Nachrichten ausschalten':'Nachrichten einschalten'},dead);
+  let gotNames=false,rows=null;
+  const go=()=>{if(rows&&gotNames){log=rows;clearTimeout(slow);document.querySelectorAll('.kid button,#ready,#late-save,#push').forEach(b=>b.disabled=false)}draw()};
+  db.doc('status/names').onSnapshot(s=>{if(!s.exists&&s.metadata.fromCache)return;const d=s.data()||{};names={a:String(d.a||''),b:String(d.b||'')};
+    if(!gotNames&&!(names.a&&names.b))K.forEach(k=>{if(!$('name-'+k).value)$('name-'+k).value=names[k]});gotNames=true;go()},dead);
+  db.doc('status/machine').onSnapshot(s=>{readyAt=Number(s.data()?.readyAt)||0;draw()},dead);
+  db.collection('log').onSnapshot(q=>{if(q.empty&&q.metadata.fromCache)return;
+    rows=q.docs.map(d=>({id:d.id,who:d.data().who,at:Number(d.data().at)})).filter(e=>K.includes(e.who)&&e.at).sort((x,y)=>y.at-x.at);go()},dead);
+})();
+setInterval(draw,60000);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
